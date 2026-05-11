@@ -1,0 +1,224 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <title>MIDI Applications Soundboard</title>
+    <script src="https://unpkg.com/lucide@latest"></script>
+    <style>
+        :root {
+            --bg-color: #042157;
+            --accent-cyan: #00a2a7;
+            --active-green: #bae793;
+            --panel-dark: #02163a;
+            --text-light: #e0e0e0;
+        }
+
+        body {
+            margin: 0;
+            padding: 0;
+            display: flex;
+            justify-content: center;
+            align-items: center;
+            min-height: 100vh;
+            background-color: var(--bg-color);
+            font-family: 'Segoe UI', Roboto, Helvetica, Arial, sans-serif;
+            color: var(--text-light);
+        }
+
+        .container {
+            display: grid;
+            grid-template-columns: 1fr 300px;
+            gap: 30px;
+            padding: 40px;
+            background: var(--panel-dark);
+            border-radius: 12px;
+            box-shadow: 0 20px 50px rgba(0,0,0,0.5);
+            max-width: 900px;
+            width: 90%;
+            border: 1px solid rgba(255,255,255,0.05);
+        }
+
+        /* Grid de Launchpad */
+        .launchpad {
+            display: grid;
+            grid-template-columns: repeat(3, 1fr);
+            gap: 20px;
+        }
+
+        .pad-button {
+            aspect-ratio: 1/1;
+            background: rgba(255, 255, 255, 0.03);
+            border: 3px solid var(--accent-cyan);
+            border-radius: 10px;
+            cursor: pointer;
+            display: flex;
+            flex-direction: column;
+            align-items: center;
+            justify-content: center;
+            transition: all 0.2s cubic-bezier(0.4, 0, 0.2, 1);
+            color: var(--accent-cyan);
+        }
+
+        .pad-button:hover {
+            background: rgba(0, 162, 167, 0.1);
+            transform: scale(1.02);
+        }
+
+        .pad-button.active {
+            background: var(--active-green);
+            border-color: var(--active-green);
+            color: var(--bg-color);
+            box-shadow: 0 0 25px var(--active-green);
+        }
+
+        .pad-button i {
+            width: 48px;
+            height: 48px;
+            margin-bottom: 10px;
+        }
+
+        /* Pantalla Digital */
+        .display-panel {
+            background: #000;
+            border: 2px solid #333;
+            border-radius: 8px;
+            padding: 20px;
+            display: flex;
+            flex-direction: column;
+            justify-content: center;
+            position: relative;
+            overflow: hidden;
+        }
+
+        .display-panel::before {
+            content: "";
+            position: absolute;
+            top: 0; left: 0; right: 0; bottom: 0;
+            background: linear-gradient(rgba(18, 16, 16, 0) 50%, rgba(0, 0, 0, 0.1) 50%), 
+                        linear-gradient(90deg, rgba(255, 0, 0, 0.03), rgba(0, 255, 0, 0.01), rgba(0, 0, 255, 0.03));
+            background-size: 100% 3px, 3px 100%;
+            pointer-events: none;
+        }
+
+        .display-header {
+            font-size: 0.7rem;
+            text-transform: uppercase;
+            color: #666;
+            letter-spacing: 2px;
+            margin-bottom: 15px;
+            border-bottom: 1px solid #222;
+            padding-bottom: 5px;
+        }
+
+        .display-content {
+            font-family: 'Courier New', Courier, monospace;
+            color: var(--active-green);
+            font-size: 1.1rem;
+            line-height: 1.4;
+            min-height: 150px;
+            opacity: 0;
+            transition: opacity 0.3s ease;
+        }
+
+        .display-content.visible {
+            opacity: 1;
+        }
+
+        .cursor {
+            display: inline-block;
+            width: 8px;
+            height: 18px;
+            background: var(--active-green);
+            animation: blink 1s infinite;
+            vertical-align: middle;
+            margin-left: 5px;
+        }
+
+        @keyframes blink {
+            0%, 49% { opacity: 1; }
+            50%, 100% { opacity: 0; }
+        }
+
+        @media (max-width: 768px) {
+            .container {
+                grid-template-columns: 1fr;
+            }
+            .display-panel {
+                min-height: 120px;
+            }
+        }
+    </style>
+</head>
+<body>
+
+<div class="container">
+    <div class="launchpad" id="launchpad">
+        </div>
+
+    <div class="display-panel">
+        <div class="display-header">System status: Ready</div>
+        <div id="display-text" class="display-content">
+            Select an application to initialize...<span class="cursor"></span>
+        </div>
+    </div>
+</div>
+
+<script>
+    // Data Structure
+    const midiData = [
+        { id: 1, icon: 'mic-2', label: 'Live Performance', text: 'Synchronizes multiple instruments, lighting rigs, backing tracks, and effects in real time.' },
+        { id: 2, icon: 'sliders', label: 'Mixing', text: 'Automates parameters such as volume, panning, effects, and filter sweeps in DAWs.' },
+        { id: 3, icon: 'layers', label: 'Stage Mechanics', text: 'Triggers mechanical effects like moving props or synchronized lighting.' },
+        { id: 4, icon: 'droplets', label: 'Fountains', text: 'Choreographs water jets with music and lights to create spectacular shows.' },
+        { id: 5, icon: 'send', label: 'Drones', text: 'Coordinates drone movements, producing synchronized aerial displays.' },
+        { id: 6, icon: 'cpu', label: 'Robotics', text: 'Controls mechanical movements, timing, and sequencing in robotic systems.' }
+    ];
+
+    class Soundboard {
+        constructor(data) {
+            this.data = data;
+            this.container = document.getElementById('launchpad');
+            this.displayText = document.getElementById('display-text');
+            this.init();
+        }
+
+        init() {
+            this.data.forEach(item => {
+                const btn = document.createElement('button');
+                btn.className = 'pad-button';
+                btn.innerHTML = `
+                    <i data-lucide="${item.icon}"></i>
+                    <span style="font-size: 0.7rem; font-weight:bold; text-transform:uppercase;">${item.label}</span>
+                `;
+                
+                btn.onclick = () => this.activate(btn, item.text);
+                this.container.appendChild(btn);
+            });
+            lucide.createIcons();
+        }
+
+        activate(element, message) {
+            // UI Feedback: Toggle Active State
+            document.querySelectorAll('.pad-button').forEach(b => b.classList.remove('active'));
+            element.classList.add('active');
+
+            // UI Feedback: Screen Update
+            this.displayText.classList.remove('visible');
+            
+            setTimeout(() => {
+                this.displayText.innerHTML = `${message}<span class="cursor"></span>`;
+                this.displayText.classList.add('visible');
+            }, 150);
+
+            // Subtle Audio Feedback Simulation (Haptic-like)
+            if (window.navigator.vibrate) window.navigator.vibrate(10);
+        }
+    }
+
+    // Initialize the app
+    new Soundboard(midiData);
+</script>
+
+</body>
+</html>
